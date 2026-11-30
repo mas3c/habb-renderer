@@ -6,6 +6,7 @@ import { AvatarAura } from './AvatarAura';
  *   efecto: huellas, chispas, burbujas, humo, petalos, hojas, nieve, corazones, estrellas, notas, fuego,
  *           hielo, rayos, arcoiris, galaxia, portal, fenix, monedas, mariposas, baldosas, codigo,
  *           y de Halloween: murcielagos, fantasmas, calabazas, fatuo, caramelos
+ *           y de Navidad: regalos, bastones, galletas, bolas, acebo, campanas, copos, luces
  *   color:  0xRRGGBB, una paleta animada de las auras (rainbow, gold, fire…) o vacío (los suyos).
  *
  * Es solo dibujo: guarda las partículas en coordenadas de la sala (baldosas) y las pinta en un lienzo 2D
@@ -60,7 +61,15 @@ const EFECTOS: Record<string, Efecto> = {
     fantasmas: { vida: 1600, paso: 0.6, cuantas: 1 },
     calabazas: { vida: 1500, paso: 0.8, cuantas: 1 },
     fatuo: { vida: 900, paso: 0.14, cuantas: 1 },
-    caramelos: { vida: 900, paso: 0.3, cuantas: 1 }
+    caramelos: { vida: 900, paso: 0.3, cuantas: 1 },
+    regalos: { vida: 1000, paso: 0.45, cuantas: 1 },
+    bastones: { vida: 1000, paso: 0.35, cuantas: 1 },
+    galletas: { vida: 1300, paso: 0.6, cuantas: 1 },
+    bolas: { vida: 1300, paso: 0.4, cuantas: 1 },
+    acebo: { vida: 1400, paso: 0.35, cuantas: 1 },
+    campanas: { vida: 1300, paso: 0.5, cuantas: 1 },
+    copos: { vida: 1600, paso: 0.4, cuantas: 1 },
+    luces: { vida: 1500, paso: 0.42, cuantas: 1 }
 };
 
 const MAX_PARTICULAS = 140;
@@ -200,6 +209,9 @@ export class AvatarEstela
 
         ctx.imageSmoothingEnabled = false;
 
+        // la guirnalda: un cable verde que une cada bombilla con la siguiente, un poco descolgado
+        if(this.efecto === 'luces') this.cable(ctx, cx, cy, ax, ay, az, ahora, u);
+
         for(const p of this._particulas)
         {
             const a = Math.min(1, Math.max(0, (ahora - p.t0) / (this._efecto.vida * DURA)));
@@ -212,6 +224,39 @@ export class AvatarEstela
 
         ctx.globalAlpha = 1;
         ctx.shadowBlur = 0;
+    }
+
+    private cable(ctx: CanvasRenderingContext2D, cx: number, cy: number, ax: number, ay: number, az: number, ahora: number, u: number): void
+    {
+        const medio = (32 * u), cuarto = (16 * u);
+        const punto = (p: Particula) =>
+        {
+            const dx = (p.x - ax), dy = (p.y - ay);
+
+            return [ Math.round(cx + ((dx - dy) * medio)), Math.round(cy + ((dx + dy) * cuarto) - ((p.z - az) * medio) - (3 * u)) ];
+        };
+
+        ctx.strokeStyle = '#1B5E20';
+        ctx.lineWidth = Math.max(1, Math.round(1.5 * u));
+
+        for(let i = 1; i < this._particulas.length; i++)
+        {
+            const p = this._particulas[i - 1], q = this._particulas[i];
+
+            if((q.n - p.n) !== 1) continue;
+            if(Math.hypot((q.x - p.x), (q.y - p.y)) > 1.2) continue;
+
+            const a = Math.min(1, Math.max(0, (ahora - p.t0) / (this._efecto.vida * DURA)));
+            const [ x0, y0 ] = punto(p), [ x1, y1 ] = punto(q);
+
+            ctx.globalAlpha = ((a > 0.75) ? ((1 - a) / 0.25) : 1);
+            ctx.beginPath();
+            ctx.moveTo(x0, y0);
+            ctx.quadraticCurveTo((x0 + x1) / 2, ((y0 + y1) / 2) + (5 * u), x1, y1);
+            ctx.stroke();
+        }
+
+        ctx.globalAlpha = 1;
     }
 
     /**
@@ -286,6 +331,7 @@ export class AvatarEstela
                 }
             }) ];
         }
+        else if((efecto === 'bolas') || (efecto === 'copos')) piezas = [ una(0.62, 0.2, 0), una(0.62, 0.55, 1), una(0.62, 0.8, 2) ];
         else if(efecto === 'baldosas') piezas = [ una(0.1, 0.5, 0), una(0.1, 0.5, 1) ];
         else if(efecto === 'portal') piezas = [ una(0.25, 0.5, 0) ];
         else if(efecto === 'rayos') piezas = [ una(0.1, 0.35, 0), una(0.1, 0.62, 1) ];
@@ -591,6 +637,103 @@ export class AvatarEstela
                 ctx.shadowBlur = 0;
                 return;
             }
+            case 'regalos': {
+                // saltan de los pies, dan una vuelta en el aire y caen rebotando
+                const v = Math.min(1, a * 1.25);
+                const alto = Math.abs(Math.sin(v * Math.PI * 1.5)) * (1 - (v * 0.6)) * 46 * u;
+                const [ caja, cinta ] = REGALOS[p.n % REGALOS.length];
+                const inclina = (v < 0.6) ? (Math.round(Math.sin((v * 14) + (p.s * 6)) * 2) / 10) : 0;
+
+                ctx.globalAlpha = apaga(0.8);
+                poner(ctx, regalo(this._paleta ? this.color(p, ahora, caja) : (this._color ?? caja), cinta, t(13), inclina), x + (azar * v), y - alto - (2 * u));
+                return;
+            }
+            case 'bastones': {
+                const v = Math.min(1, a * 1.25);
+                const alto = Math.abs(Math.sin(v * Math.PI * 1.5)) * (1 - (v * 0.6)) * 48 * u;
+
+                ctx.globalAlpha = apaga(0.8);
+                poner(ctx, baston(this._paleta ? this.color(p, ahora, 0xD50000) : (this._color ?? 0xD50000), t(15), giro(1.1)), x + (azar * v), y - alto - (2 * u));
+                return;
+            }
+            case 'galletas': {
+                // hombrecitos de jengibre que se van dando dos saltitos
+                const v = Math.min(1, a * 1.6);
+                const alto = Math.abs(Math.sin(v * Math.PI * 2)) * (1 - (v * 0.5)) * 20 * u;
+                const pose = (Math.sin((ahora / 110) + (p.s * 9)) > 0);
+
+                ctx.globalAlpha = apaga(0.75);
+                poner(ctx, galleta(t(16), pose), x + (azar * (0.4 + (v * 0.6))), y - alto - (2 * u));
+                return;
+            }
+            case 'bolas': {
+                // bolas de árbol que caen colgando de su hilo y se quedan meciéndose antes de irse
+                const color = this._paleta ? this.color(p, ahora, 0) : (this._color ?? BOLAS[p.n % BOLAS.length]);
+                const caida = (62 - (Math.min(1, a * 1.6) * 62)) * u;
+                const mece = Math.sin((ahora / 260) + (p.s * 8)) * 3 * u;
+
+                ctx.globalAlpha = apaga(0.7);
+                if((caida > (2 * u)) && (ahora > 0))
+                {
+                    ctx.strokeStyle = 'rgba(255,236,179,0.7)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(Math.round(x + azar) + 0.5, Math.round(y - caida - t(13) - (22 * u)));
+                    ctx.lineTo(Math.round(x + azar + mece) + 0.5, Math.round(y - caida - t(13)));
+                    ctx.stroke();
+                }
+                poner(ctx, bola(color, t(12), (p.n % 2) === 0), x + azar + mece, y - caida - (2 * u));
+                return;
+            }
+            case 'acebo': {
+                const caida = (54 - (Math.min(1, a * 1.4) * 54)) * u;
+
+                ctx.globalAlpha = apaga(0.75);
+                poner(ctx, acebo(this._paleta ? this.color(p, ahora, 0x2E7D32) : (this._color ?? 0x2E7D32), t(14), giro(1.2)), x + azar + vaiven, y - caida - (4 * u));
+                return;
+            }
+            case 'campanas': {
+                // suben meciéndose como si sonaran, con un destello al principio
+                const angulo = Math.round(Math.sin((ahora / 140) + (p.s * 7)) * 2) / 12;
+                const sube = (16 + (a * 80)) * u;
+
+                ctx.globalAlpha = apaga(0.65);
+                if((a < 0.25) && (ahora > 0))
+                {
+                    ctx.globalAlpha = (1 - (a / 0.25));
+                    poner(ctx, estrella(0xFFF59D, t(9), giro(2), true), x + azar + (8 * u), y - sube - (8 * u));
+                    ctx.globalAlpha = apaga(0.65);
+                }
+                poner(ctx, campana(this._paleta ? this.color(p, ahora, 0xFFC107) : (this._color ?? 0xFFC107), t(16), angulo), x + azar, y - sube);
+                return;
+            }
+            case 'copos': {
+                // copos grandes de cristal que bajan despacio girando, con un brillo frío
+                const caida = (70 - (Math.min(1, a * 1.2) * 70)) * u;
+                const color = this.color(p, ahora, 0xE1F5FE);
+
+                ctx.globalAlpha = 0.95 * ((a < 0.1) ? (a / 0.1) : apaga(0.65));
+                ctx.shadowColor = '#81D4FA';
+                ctx.shadowBlur = 4 * u;
+                poner(ctx, coposGrande(color, t(17), giro(0.6)), x + azar + (vaiven * 0.6), y - caida - (4 * u));
+                ctx.shadowBlur = 0;
+                return;
+            }
+            case 'luces': {
+                // bombillas de guirnalda en el suelo que parpadean a destiempo
+                const color = this._paleta ? this.color(p, ahora, 0) : (this._color ?? LUCES[p.n % LUCES.length]);
+                const encendida = ((ahora === 0) || (Math.sin((ahora / 230) + (p.n * 2.4)) > -0.35));
+
+                ctx.globalAlpha = apaga(0.75);
+                if(encendida)
+                {
+                    ctx.shadowColor = hex(color);
+                    ctx.shadowBlur = 7 * u;
+                }
+                poner(ctx, bombilla(encendida ? aclarar(color, 0.25) : mezclar(color, 0x607D8B, 0.45), t(9)), x, y - (3 * u) + t(12));
+                ctx.shadowBlur = 0;
+                return;
+            }
             case 'codigo': {
                 // cifras verdes que caen hasta el suelo (recién salidas, casi blancas)
                 const color = this._paleta ? this.color(p, ahora, 0) : (this._color ?? ((a < 0.2) ? 0xB9F6CA : (a < 0.6) ? 0x00E676 : 0x1B8A3A));
@@ -641,6 +784,10 @@ export class AvatarEstela
 const ARCOIRIS = [ 0xE53935, 0xFB8C00, 0xFDD835, 0x43A047, 0x1E88E5, 0x8E24AA ];
 const DISCO = [ 0xFF4081, 0x40C4FF, 0xFFEA00, 0x69F0AE, 0xE040FB, 0xFF6E40 ];
 const CARAMELOS = [ 0xFF4081, 0xFFEB3B, 0x7C4DFF, 0x00E5FF, 0xFF6E40 ];
+// Navidad: caja y cinta de cada regalo, bolas del árbol y bombillas de la guirnalda
+const REGALOS: [ number, number ][] = [ [ 0xD32F2F, 0xFFD54F ], [ 0x2E7D32, 0xF44336 ], [ 0x1565C0, 0xECEFF1 ], [ 0xFFC107, 0xC62828 ], [ 0xF5F5F5, 0x2E7D32 ] ];
+const BOLAS = [ 0xD32F2F, 0xFFC107, 0x1E88E5, 0x2E7D32, 0xAB47BC, 0xECEFF1 ];
+const LUCES = [ 0xFF1744, 0x00E676, 0xFFEA00, 0x2979FF, 0xFF9100 ];
 
 const hex = (c: number) => ('#' + (c >>> 0).toString(16).padStart(6, '0').slice(-6));
 const rgba = (c: number, a: number) => `rgba(${ (c >> 16) & 255 },${ (c >> 8) & 255 },${ c & 255 },${ a })`;
@@ -1127,6 +1274,263 @@ const calabaza = (tam: number, luz: boolean) => sprite(`calabaza${ +luz }`, tam,
     c.lineTo(m - (w * 0.2), cy + (h * 0.24));
     c.fill();
 });
+
+// ---- Navidad ----------------------------------------------------------------------------------------------------
+
+const regalo = (color: number, cinta: number, tam: number, inclina: number) => sprite(`regalo${ clave(color) }${ clave(cinta) }${ inclina }`, tam, tam, c =>
+{
+    const w = tam, h = tam, m = (w / 2);
+    const cuerpo = Math.round(h * 0.42), tapa = Math.round(h * 0.3);
+
+    c.translate(m, h / 2);
+    c.rotate(inclina);
+    c.translate(-m, -h / 2);
+    // caja y tapa (un poco más ancha)
+    c.fillStyle = hex(color);
+    c.fillRect(Math.round(w * 0.1), cuerpo, Math.round(w * 0.8), h - cuerpo);
+    c.fillStyle = hex(aclarar(color, 0.15));
+    c.fillRect(Math.round(w * 0.04), tapa, Math.round(w * 0.92), Math.max(2, Math.round(h * 0.16)));
+    // cinta en cruz
+    const ancho = Math.max(2, Math.round(w * 0.18));
+
+    c.fillStyle = hex(cinta);
+    c.fillRect(Math.round(m - (ancho / 2)), tapa, ancho, h - tapa);
+    // lazo: dos lazadas y el nudo
+    for(const s of [ -1, 1 ])
+    {
+        c.beginPath();
+        c.ellipse(m + (s * w * 0.17), tapa - (h * 0.1), w * 0.17, h * 0.11, s * 0.5, 0, Math.PI * 2);
+        c.fill();
+    }
+    c.fillStyle = hex(oscurecer(cinta, 0.75));
+    c.fillRect(Math.round(m - 1), Math.round(tapa - (h * 0.14)), 2, Math.max(2, Math.round(h * 0.14)));
+}, { brillo: true });
+
+const baston = (rayas: number, tam: number, ang: number) => sprite(`baston${ clave(rayas) }${ ang.toFixed(2) }`, tam, tam, c =>
+{
+    const grosor = Math.max(2.4, tam * 0.2);
+    const camino = () =>
+    {
+        c.beginPath();
+        c.moveTo(tam * 0.05, tam * 0.36);
+        c.arc(tam * 0.05 + (tam * 0.17), tam * 0.36 - (tam * 0.02), tam * 0.17, Math.PI, 0);
+        c.lineTo(tam * 0.39, tam * 0.36);
+    };
+
+    c.translate(tam / 2, tam / 2);
+    c.rotate(ang);
+    c.translate(-tam / 2, -tam / 2);
+    c.translate(tam * 0.22, 0);
+    c.lineCap = 'butt';
+    c.lineWidth = grosor;
+    // el palo baja recto desde la curva
+    const palo = () =>
+    {
+        camino();
+        c.lineTo(tam * 0.39, tam * 0.97);
+        c.stroke();
+    };
+
+    c.strokeStyle = '#FFFFFF';
+    palo();
+    c.strokeStyle = hex(rayas);
+    c.setLineDash([ grosor * 0.75, grosor * 0.75 ]);
+    palo();
+    c.setLineDash([]);
+}, { brillo: true });
+
+const galleta = (tam: number, pose: boolean) => sprite(`galleta${ +pose }`, Math.round(tam * 0.85), tam, c =>
+{
+    const w = (tam * 0.85), h = tam, m = (w / 2);
+    const masa = '#B5651D';
+
+    c.fillStyle = masa;
+    // cabeza y cuerpo
+    c.beginPath();
+    c.arc(m, h * 0.2, h * 0.19, 0, Math.PI * 2);
+    c.fill();
+    c.beginPath();
+    c.ellipse(m, h * 0.55, w * 0.26, h * 0.24, 0, 0, Math.PI * 2);
+    c.fill();
+    // brazos y piernas redondeados
+    c.lineCap = 'round';
+    c.strokeStyle = masa;
+    c.lineWidth = Math.max(2.5, w * 0.22);
+    const abre = pose ? 0.12 : 0;
+
+    c.beginPath();
+    c.moveTo(m - (w * 0.2), h * 0.45);
+    c.lineTo(w * 0.1, h * (0.32 + abre));
+    c.moveTo(m + (w * 0.2), h * 0.45);
+    c.lineTo(w * 0.9, h * (0.32 + (0.12 - abre)));
+    c.moveTo(m - (w * 0.1), h * 0.7);
+    c.lineTo(m - (w * (0.24 + abre)), h * 0.9);
+    c.moveTo(m + (w * 0.1), h * 0.7);
+    c.lineTo(m + (w * (0.24 + (0.12 - abre))), h * 0.9);
+    c.stroke();
+    // glaseado: ojos, sonrisa y botones
+    c.fillStyle = '#3E2723';
+    c.fillRect(Math.round(m - (w * 0.12)), Math.round(h * 0.15), 1, 1);
+    c.fillRect(Math.round(m + (w * 0.08)), Math.round(h * 0.15), 1, 1);
+    c.fillStyle = '#FFFFFF';
+    c.fillRect(Math.round(m - (w * 0.08)), Math.round(h * 0.26), Math.max(2, Math.round(w * 0.18)), 1);
+    c.fillStyle = '#E53935';
+    c.fillRect(Math.round(m) - 1, Math.round(h * 0.45), 2, 2);
+    c.fillStyle = '#43A047';
+    c.fillRect(Math.round(m) - 1, Math.round(h * 0.58), 2, 2);
+}, { brillo: true });
+
+const bola = (color: number, tam: number, adorno: boolean) => sprite(`bola${ clave(color) }${ +adorno }`, tam, Math.round(tam * 1.25), c =>
+{
+    const w = tam, h = (tam * 1.25), r = (w / 2) - 0.5, cy = (h - r - 0.5);
+
+    c.fillStyle = hex(color);
+    c.beginPath();
+    c.arc(w / 2, cy, r, 0, Math.PI * 2);
+    c.fill();
+    // franja de adorno: una banda clara en zigzag o dos puntos
+    c.fillStyle = hex(aclarar(color, 0.55));
+    if(adorno)
+    {
+        c.beginPath();
+        for(let i = 0; i <= 6; i++) c.lineTo((i / 6) * w, cy + ((i % 2) ? -1.5 : 1));
+        for(let i = 6; i >= 0; i--) c.lineTo((i / 6) * w, cy + ((i % 2) ? 0 : 2.5));
+        c.fill();
+    }
+    else
+    {
+        c.fillRect(Math.round(w * 0.25), Math.round(cy) - 1, 2, 2);
+        c.fillRect(Math.round(w * 0.62), Math.round(cy) - 1, 2, 2);
+    }
+    // casquillo dorado y la anilla
+    c.fillStyle = '#FFC107';
+    c.fillRect(Math.round((w / 2) - (w * 0.18)), Math.round(cy - r - 1.5), Math.max(3, Math.round(w * 0.36)), 3);
+    c.strokeStyle = '#FFC107';
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.arc(w / 2, Math.round(cy - r - 2.5), 1.6, Math.PI, 0);
+    c.stroke();
+}, { brillo: true });
+
+const acebo = (color: number, tam: number, ang: number) => sprite(`acebo${ clave(color) }${ ang.toFixed(2) }`, tam, tam, c =>
+{
+    c.translate(tam / 2, tam / 2);
+    c.rotate(ang);
+    // dos hojas de borde pinchudo, una a cada lado
+    c.fillStyle = hex(color);
+    for(const s of [ -1, 1 ])
+    {
+        c.save();
+        c.rotate(s * 0.45);
+        c.beginPath();
+        const largo = (tam * 0.5), ancho = (tam * 0.18);
+
+        c.moveTo(0, 0);
+        for(let i = 1; i <= 3; i++) c.lineTo(s * (largo * (i - 0.5) / 3), -ancho * ((i % 2) ? 1.25 : 0.8));
+        c.lineTo(s * largo, 0);
+        for(let i = 3; i >= 1; i--) c.lineTo(s * (largo * (i - 0.5) / 3), ancho * ((i % 2) ? 1.25 : 0.8));
+        c.closePath();
+        c.fill();
+        c.restore();
+    }
+    // tres bayas rojas en el centro
+    c.fillStyle = '#E53935';
+    for(const [ bx, by ] of [ [ -1.6, -1 ], [ 1.6, -1 ], [ 0, 1.4 ] ])
+    {
+        c.beginPath();
+        c.arc(bx * tam * 0.07, by * tam * 0.07, Math.max(1.4, tam * 0.1), 0, Math.PI * 2);
+        c.fill();
+    }
+}, { brillo: true });
+
+const campana = (color: number, tam: number, ang: number) => sprite(`campana${ clave(color) }${ ang.toFixed(3) }`, tam, tam, c =>
+{
+    const w = tam, h = tam;
+
+    c.translate(w / 2, h * 0.12);
+    c.rotate(ang);
+    c.translate(-w / 2, -h * 0.12);
+    // badajo
+    c.fillStyle = hex(oscurecer(color, 0.6));
+    c.beginPath();
+    c.arc(w / 2, h * 0.88, Math.max(1.5, w * 0.1), 0, Math.PI * 2);
+    c.fill();
+    // cuerpo de la campana: hombros redondos, faldón que se abre y el borde recto
+    c.fillStyle = hex(color);
+    c.beginPath();
+    c.moveTo(w * 0.5, h * 0.14);
+    c.bezierCurveTo(w * 0.72, h * 0.14, w * 0.76, h * 0.3, w * 0.76, h * 0.48);
+    c.bezierCurveTo(w * 0.76, h * 0.64, w * 0.84, h * 0.74, w * 0.96, h * 0.8);
+    c.lineTo(w * 0.96, h * 0.84);
+    c.lineTo(w * 0.04, h * 0.84);
+    c.lineTo(w * 0.04, h * 0.8);
+    c.bezierCurveTo(w * 0.16, h * 0.74, w * 0.24, h * 0.64, w * 0.24, h * 0.48);
+    c.bezierCurveTo(w * 0.24, h * 0.3, w * 0.28, h * 0.14, w * 0.5, h * 0.14);
+    c.fill();
+    c.fillStyle = hex(oscurecer(color, 0.8));
+    c.fillRect(Math.round(w * 0.16), Math.round(h * 0.68), Math.round(w * 0.68), Math.max(1, Math.round(h * 0.06)));
+    // la anilla de arriba y una ramita de acebo con su baya
+    c.strokeStyle = hex(oscurecer(color, 0.7));
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.arc(w / 2, h * 0.1, Math.max(1.5, w * 0.08), Math.PI, 0);
+    c.stroke();
+    c.fillStyle = '#2E7D32';
+    c.beginPath();
+    c.ellipse(w * 0.36, h * 0.24, w * 0.12, h * 0.06, -0.5, 0, Math.PI * 2);
+    c.fill();
+    c.fillStyle = '#E53935';
+    c.fillRect(Math.round(w * 0.44), Math.round(h * 0.22), 2, 2);
+}, { brillo: true });
+
+const coposGrande = (color: number, tam: number, ang: number) => sprite(`coposg${ clave(color) }${ ang.toFixed(2) }`, tam, tam, c =>
+{
+    const r = (tam / 2) - 0.5;
+
+    c.translate(tam / 2, tam / 2);
+    c.rotate(ang);
+    c.strokeStyle = hex(color);
+    c.lineCap = 'round';
+    c.lineWidth = 1.6;
+    c.beginPath();
+    for(let i = 0; i < 6; i++)
+    {
+        const t = (i * Math.PI) / 3, cx = Math.cos(t), cy = Math.sin(t);
+
+        c.moveTo(cx * r * 0.2, cy * r * 0.2);
+        c.lineTo(cx * r, cy * r);
+        // dos pares de ramitas en V
+        for(const [ d, l ] of [ [ 0.5, 0.3 ], [ 0.75, 0.2 ] ])
+        {
+            for(const s of [ -1, 1 ])
+            {
+                c.moveTo(cx * r * d, cy * r * d);
+                c.lineTo((cx * r * d) + (Math.cos(t + (s * 0.85)) * r * l), (cy * r * d) + (Math.sin(t + (s * 0.85)) * r * l));
+            }
+        }
+    }
+    c.stroke();
+    // el centro, un hexágono macizo
+    c.fillStyle = hex(color);
+    c.beginPath();
+    for(let i = 0; i < 6; i++) c.lineTo(Math.cos((i * Math.PI) / 3) * r * 0.24, Math.sin((i * Math.PI) / 3) * r * 0.24);
+    c.fill();
+}, { sombra: false });
+
+const bombilla = (color: number, tam: number) => sprite(`bombilla${ clave(color) }`, Math.round(tam * 0.75), tam, c =>
+{
+    const w = (tam * 0.75), h = tam, m = (w / 2);
+
+    // casquillo arriba (cuelga del cable) y el cristal en gota hacia abajo
+    c.fillStyle = '#37474F';
+    c.fillRect(Math.round(m - (w * 0.28)), 0, Math.max(2, Math.round(w * 0.56)), Math.max(2, Math.round(h * 0.25)));
+    c.fillStyle = hex(color);
+    c.beginPath();
+    c.moveTo(m - (w * 0.3), h * 0.25);
+    c.bezierCurveTo(m - (w * 0.6), h * 0.6, m - (w * 0.2), h, m, h);
+    c.bezierCurveTo(m + (w * 0.2), h, m + (w * 0.6), h * 0.6, m + (w * 0.3), h * 0.25);
+    c.fill();
+}, { brillo: true });
 
 /** el lienzo recortado a lo que tiene dibujado (alfa > 30); 1x1 si está vacío */
 const recortar = (c: HTMLCanvasElement): HTMLCanvasElement =>
