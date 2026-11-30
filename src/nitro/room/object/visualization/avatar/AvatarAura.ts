@@ -15,7 +15,7 @@ import { Filter } from '@pixi/core';
  */
 export class AvatarAura
 {
-    public static ANIMACIONES = [ 'rainbow', 'gold', 'fire', 'ice', 'neon', 'pastel', 'sunset', 'lava', 'ocean', 'toxic', 'blood', 'galaxy', 'electric', 'aurora', 'candy', 'void', 'plasma', 'matrix', 'navidad', 'baston', 'nevada', 'luces', 'acebo' ];
+    public static ANIMACIONES = [ 'rainbow', 'gold', 'fire', 'ice', 'neon', 'pastel', 'sunset', 'lava', 'ocean', 'toxic', 'blood', 'galaxy', 'electric', 'aurora', 'candy', 'void', 'plasma', 'matrix', 'navidad', 'baston', 'nevada', 'luces', 'acebo', 'estrella' ];
     public static PULSANTES = [ 'PulseGlowFilter', 'NeonFilter', 'HaloFilter' ];
     public static FILTROS = [ 'OutlineFilter', 'ThickOutlineFilter', 'DropShadowFilter', 'SoftShadowFilter', 'GlowFilter', 'InnerGlowFilter', 'BigGlowFilter', 'PulseGlowFilter', 'OutlineGlowFilter', 'NeonFilter', 'HaloFilter' ];
 
@@ -133,10 +133,11 @@ export class AvatarAura
             case 'matrix': return (Math.sin(23 * e) > 0.85) ? 13434828 : lerp(15104, 65345, osc(2 * e));
             // Navidad (propias de Habb)
             case 'navidad': return degradado(0.45 * e, [ 13959168, 16761856, 51283 ]);
-            case 'baston': return degradado(0.7 * e, [ 16717636, 16717636, 16777215, 16777215 ]);
+            case 'baston': return lerp(16717636, 16768232, osc(0.9 * e));
             case 'nevada': return ((Math.sin(13 * e) * Math.sin(4.1 * e)) > 0.62) ? 16777215 : lerp(8508666, 14808574, osc(0.9 * e));
             case 'luces': return paso(0.55 * e, [ 16717636, 59002, 16771584, 2717951, 16748800 ]);
             case 'acebo': return lerp(1793568, 12986408, osc(0.6 * e));
+            case 'estrella': return ((Math.sin(11 * e) * Math.sin(3.7 * e)) > 0.7) ? 16777215 : lerp(16757504, 16769154, osc(0.8 * e));
             case 'rainbow':
             default: return onda(e, 127, 128, 0, 2, 4);
         }

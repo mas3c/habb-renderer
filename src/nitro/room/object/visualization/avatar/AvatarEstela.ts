@@ -689,7 +689,7 @@ export class AvatarEstela
                 const caida = (54 - (Math.min(1, a * 1.4) * 54)) * u;
 
                 ctx.globalAlpha = apaga(0.75);
-                poner(ctx, acebo(this._paleta ? this.color(p, ahora, 0x2E7D32) : (this._color ?? 0x2E7D32), t(14), giro(1.2)), x + azar + vaiven, y - caida - (4 * u));
+                poner(ctx, acebo(this._paleta ? this.color(p, ahora, 0x2E7D32) : (this._color ?? 0x2E7D32), t(15), Math.round(Math.sin((a * 5) + (p.s * 6)) * 2) / 10), x + azar + vaiven, y - caida - (4 * u));
                 return;
             }
             case 'campanas': {
@@ -715,7 +715,7 @@ export class AvatarEstela
                 ctx.globalAlpha = 0.95 * ((a < 0.1) ? (a / 0.1) : apaga(0.65));
                 ctx.shadowColor = '#81D4FA';
                 ctx.shadowBlur = 4 * u;
-                poner(ctx, coposGrande(color, t(17), giro(0.6)), x + azar + (vaiven * 0.6), y - caida - (4 * u));
+                poner(ctx, ((t(17) < 13) ? coposPixel(color, t(17)) : coposGrande(color, t(17), giro(0.6))), x + azar + (vaiven * 0.6), y - caida - (4 * u));
                 ctx.shadowBlur = 0;
                 return;
             }
@@ -1412,35 +1412,40 @@ const bola = (color: number, tam: number, adorno: boolean) => sprite(`bola${ cla
     c.stroke();
 }, { brillo: true });
 
-const acebo = (color: number, tam: number, ang: number) => sprite(`acebo${ clave(color) }${ ang.toFixed(2) }`, tam, tam, c =>
-{
-    c.translate(tam / 2, tam / 2);
-    c.rotate(ang);
-    // dos hojas de borde pinchudo, una a cada lado
-    c.fillStyle = hex(color);
-    for(const s of [ -1, 1 ])
-    {
-        c.save();
-        c.rotate(s * 0.45);
-        c.beginPath();
-        const largo = (tam * 0.5), ancho = (tam * 0.18);
+// el acebo va dibujado píxel a píxel (a 14 px las hojas en vector quedaban en mancha): g hoja, d nervio, r baya, h brillo
+const ACEBO = [
+    '....g.....g....',
+    '...ggg...ggg...',
+    '.g.gdgg.ggdg.g.',
+    '.gggdgg.ggdggg.',
+    'ggggdg.r.gdgggg',
+    '.gggd.rhr.dggg.',
+    '..gg.rrrhr.gg..',
+    '.g.g.rhrrr.g.g.',
+    '......rrr......'
+];
 
-        c.moveTo(0, 0);
-        for(let i = 1; i <= 3; i++) c.lineTo(s * (largo * (i - 0.5) / 3), -ancho * ((i % 2) ? 1.25 : 0.8));
-        c.lineTo(s * largo, 0);
-        for(let i = 3; i >= 1; i--) c.lineTo(s * (largo * (i - 0.5) / 3), ancho * ((i % 2) ? 1.25 : 0.8));
-        c.closePath();
-        c.fill();
-        c.restore();
-    }
-    // tres bayas rojas en el centro
-    c.fillStyle = '#E53935';
-    for(const [ bx, by ] of [ [ -1.6, -1 ], [ 1.6, -1 ], [ 0, 1.4 ] ])
+const acebo = (color: number, tam: number, ang: number) => sprite(`acebo${ clave(color) }${ ang.toFixed(2) }`, tam, Math.round(tam * ACEBO.length / ACEBO[0].length), c =>
+{
+    const k = (tam / ACEBO[0].length), lado = Math.max(1, Math.ceil(k));
+    const tonos: Record<string, string> = { g: hex(color), d: hex(oscurecer(color, 0.6)), r: '#E53935', h: '#FF8A80' };
+    const alto = Math.round(tam * ACEBO.length / ACEBO[0].length);
+
+    c.translate(tam / 2, alto / 2);
+    c.rotate(ang);
+    c.translate(-tam / 2, -alto / 2);
+    ACEBO.forEach((fila, y) =>
     {
-        c.beginPath();
-        c.arc(bx * tam * 0.07, by * tam * 0.07, Math.max(1.4, tam * 0.1), 0, Math.PI * 2);
-        c.fill();
-    }
+        for(let x = 0; x < fila.length; x++)
+        {
+            const t = tonos[fila[x]];
+
+            if(!t) continue;
+
+            c.fillStyle = t;
+            c.fillRect(Math.floor(x * k), Math.floor(y * k), lado, lado);
+        }
+    });
 }, { brillo: true });
 
 const campana = (color: number, tam: number, ang: number) => sprite(`campana${ clave(color) }${ ang.toFixed(3) }`, tam, tam, c =>
@@ -1482,6 +1487,26 @@ const campana = (color: number, tam: number, ang: number) => sprite(`campana${ c
     c.fillStyle = '#E53935';
     c.fillRect(Math.round(w * 0.44), Math.round(h * 0.22), 2, 2);
 }, { brillo: true });
+
+/** a menos de 13 px las líneas en vector se funden: copo píxel a píxel, brazos rectos con ramas en V y diagonales cortas */
+const coposPixel = (color: number, tam: number) => sprite(`coposp${ clave(color) }`, tam, tam, c =>
+{
+    const m = Math.floor(tam / 2), lo = (m - 1), ld = Math.max(1, Math.round(lo * 0.65));
+    const px = (x: number, y: number, t: string) => { c.fillStyle = t; c.fillRect(x, y, 1, 1); };
+
+    for(const [ dx, dy ] of [ [ 1, 1 ], [ -1, 1 ], [ 1, -1 ], [ -1, -1 ] ]) for(let i = 1; i <= ld; i++) px(m + (dx * i), m + (dy * i), '#81D4FA');
+    for(const [ dx, dy ] of [ [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ] ])
+    {
+        for(let i = 0; i <= lo; i++) px(m + (dx * i), m + (dy * i), hex(color));
+        if(lo >= 4)
+        {
+            const d = Math.round(lo * 0.6);
+
+            for(const s of [ -1, 1 ]) px(m + (dx * (d + 1)) + ((dy !== 0) ? s : 0), m + (dy * (d + 1)) + ((dx !== 0) ? s : 0), hex(color));
+        }
+    }
+    px(m, m, '#FFFFFF');
+}, { contorno: false, sombra: false });
 
 const coposGrande = (color: number, tam: number, ang: number) => sprite(`coposg${ clave(color) }${ ang.toFixed(2) }`, tam, tam, c =>
 {
